@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Lock In — O Level Planner</title>
+<style>
+  :root {
+    --bg: #0f1117; --card: #1a1d27; --card2: #232736;
+    --text: #e8eaf0; --muted: #8b90a0; --accent: #7c9aff;
+    --green: #4ade80; --red: #f87171; --amber: #fbbf24;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: "Segoe UI", system-ui, sans-serif; min-height: 100vh;
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 20px; background: var(--card);
+    border-bottom: 1px solid #2a2e3d; flex-wrap: wrap; gap: 8px;
+  }
+  #clock { font-size: 1.3rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #examCountdown { color: var(--amber); font-weight: 600; }
+  nav { display: flex; gap: 4px; flex-wrap: wrap; }
+  nav button {
+    background: transparent; color: var(--muted); border: none;
+    padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 0.95rem;
+  }
+  nav button.active { background: var(--accent); color: #0f1117; font-weight: 600; }
+  nav button:hover:not(.active) { background: var(--card2); color: var(--text); }
+  main { max-width: 1100px; margin: 0 auto; padding: 20px; }
+  .tab { display: none; }
+  .tab.active { display: block; }
+  .card {
+    background: var(--card); border: 1px solid #2a2e3d;
+    border-radius: 12px; padding: 20px; margin-bottom: 16px;
+  }
+  h2 { margin-bottom: 12px; font-size: 1.1rem; color: var(--accent); }
+  input, select, textarea {
+    background: var(--card2); border: 1px solid #333849; color: var(--text);
+    padding: 8px 10px; border-radius: 8px; font-size: 0.95rem;
+  }
+  button.btn {
+    background: var(--accent); color: #0f1117; border: none;
+    padding: 8px 16px; border-radius: 8px; cursor: pointer; font-weight: 600;
+  }
+  button.btn.ghost { background: var(--card2); color: var(--text); }
+  button.btn.danger { background: var(--red); }
+  /* Pomodoro */
+  #pomoTime {
+    font-size: 5rem; text-align: center; font-variant-numeric: tabular-nums;
+    font-weight: 700; margin: 10px 0;
+  }
+  #pomoMode { text-align: center; color: var(--muted); margin-bottom: 10px; }
+  .pomoBtns { display: flex; gap: 10px; justify-content: center; }
+  /* Tasks */
+  .task {
+    display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+    background: var(--card2); border-radius: 8px; margin-bottom: 6px;
+  }
+  .task.done span.title { text-decoration: line-through; color: var(--muted); }
+  .task span.title { flex: 1; }
+  .badge {
+    font-size: 0.75rem; padding: 2px 8px; border-radius: 10px;
+    background: #333849; color: var(--muted);
+  }
+  .badge.hw { background: #3b2f5e; color: #c4b5fd; }
+  .badge.rev { background: #14403a; color: #6ee7b7; }
+  .task button { background: none; border: none; color: var(--red); cursor: pointer; }
+  /* Schedule */
+  .schedGrid { display: grid; grid-template-columns: 70px 1fr; gap: 4px; }
+  .slot {
+    background: var(--card2); border-radius: 6px; padding: 6px 10px;
+    min-height: 34px; cursor: pointer; font-size: 0.9rem;
+  }
+  .slot.filled { background: #2b3557; }
+  .hourLabel { color: var(--muted); font-size: 0.85rem; padding-top: 8px; text-align: right; }
+  .weekGrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+  .dayCol { background: var(--card2); border-radius: 8px; padding: 8px; min-height: 120px; }
+  .dayCol h4 { font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
+  .dayCol .ev { font-size: 0.8rem; background: #2b3557; border-radius: 5px; padding: 3px 6px; margin-bottom: 4px; }
+  /* Quotes */
+  #quote { font-size: 1.4rem; font-style: italic; text-align: center; padding: 30px 10px; }
+  /* Focus fullscreen */
+  #focusOverlay {
+    display: none; position: fixed; inset: 0; background: var(--bg);
+    z-index: 100; flex-direction: column; align-items: center;
+    justify-content: center; gap: 20px;
+  }
+  #focusOverlay.on { display: flex; }
+  #focusTime { font-size: 9rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  #focusQuote { color: var(--muted); font-style: italic; max-width: 600px; text-align: center; }
+  .exams { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+  .examCard { background: var(--card2); border-radius: 10px; padding: 16px; text-align: center; }
+  .examCard .days { font-size: 2.2rem; font-weight: 700; color: var(--amber); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  iframe { border-radius: 10px; border: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div id="clock">--:--:--</div>
+    <div id="examCountdown"></div>
+  </div>
+  <nav>
+    <button data-tab="dash" class="active">Dashboard</button>
+    <button data-tab="pomo">Pomodoro</button>
+    <button data-tab="tasks">Tasks</button>
+    <button data-tab="sched">Schedule</button>
+    <button data-tab="music">Music</button>
+    <button data-tab="exams">Exams</button>
+  </nav>
+  <button class="btn ghost" onclick="toggleFocus()">🔒 Focus Mode</button>
+</header>
+
+<main>
+  <!-- DASHBOARD -->
+  <section class="tab active" id="tab-dash">
+    <div class="card"><div id="quote"></div>
+      <div style="text-align:center"><button class="btn ghost" onclick="newQuote()">New quote</button></div>
+    </div>
+    <div class="card"><h2>Today at a glance</h2><div id="todayGlance"></div></div>
+    <div class="card"><h2>Pending tasks</h2><div id="dashTasks"></div></div>
+  </section>
+
+  <!-- POMODORO -->
+  <section class="tab" id="tab-pomo">
+    <div class="card">
+      <div id="pomoMode">Focus</div>
+      <div id="pomoTime">25:00</div>
+      <div class="pomoBtns">
+        <button class="btn" id="pomoStartBtn" onclick="pomoToggle()">Start</button>
+        <button class="btn ghost" onclick="pomoReset()">Reset</button>
+        <button class="btn ghost" onclick="pomoSkip()">Skip</button>
+      </div>
+      <div class="row" style="justify-content:center;margin-top:16px">
+        Focus <input type="number" id="pomoFocusMin" value="25" min="1" style="width:60px"> min
+        Break <input type="number" id="pomoBreakMin" value="5" min="1" style="width:60px"> min
+        <span id="pomoCount" style="color:var(--muted)">Sessions: 0</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- TASKS -->
+  <section class="tab" id="tab-tasks">
+    <div class="card">
+      <h2>Add task</h2>
+      <div class="row">
+        <input id="taskTitle" placeholder="e.g. E-Math paper 2 practice" style="flex:1;min-width:200px">
+        <select id="taskType">
+          <option value="hw">Homework</option>
+          <option value="rev">Revision</option>
+        </select>
+        <input type="date" id="taskDue">
+        <button class="btn" onclick="addTask()">Add</button>
+      </div>
+    </div>
+    <div class="card"><h2>Homework</h2><div id="hwList"></div></div>
+    <div class="card"><h2>Revision</h2><div id="revList"></div></div>
+  </section>
+
+  <!-- SCHEDULE -->
+  <section class="tab" id="tab-sched">
+    <div class="card">
+      <div class="row">
+        <button class="btn ghost" id="viewDayBtn" onclick="setView('day')">Day view</button>
+        <button class="btn ghost" id="viewWeekBtn" onclick="setView('week')">Week view</button>
+        <input type="date" id="schedDate" onchange="renderSched()">
+      </div>
+      <div id="schedArea"></div>
+    </div>
+  </section>
+
+  <!-- MUSIC -->
+  <section class="tab" id="tab-music">
+    <div class="card">
+      <h2>YouTube music / lofi</h2>
+      <div class="row">
+        <input id="ytUrl" placeholder="Paste YouTube URL or video ID" style="flex:1;min-width:250px">
+        <button class="btn" onclick="loadYT()">Load</button>
+        <button class="btn ghost" onclick="loadYT('jfKfPfyJRdk')">Lofi Girl</button>
+        <button class="btn ghost" onclick="loadYT('4xDzrJKXOOY')">Synthwave</button>
+      </div>
+      <div id="ytPlayer" style="margin-top:12px"></div>
+    </div>
+  </section>
+
+  <!-- EXAMS -->
+  <section class="tab" id="tab-exams">
+    <div class="card">
+      <h2>Add exam / countdown</h2>
+      <div class="row">
+        <input id="examName" placeholder="e.g. O Levels, Prelims" style="flex:1;min-width:180px">
+        <input type="date" id="examDate">
+        <button class="btn" onclick="addExam()">Add</button>
+      </div>
+    </div>
+    <div class="card"><h2>Countdowns</h2><div class="exams" id="examList"></div></div>
+  </section>
+</main>
+
+<!-- FOCUS FULLSCREEN -->
+<div id="focusOverlay">
+  <div id="focusMode" style="color:var(--muted)">Focus</div>
+  <div id="focusTime">25:00</div>
+  <div class="pomoBtns">
+    <button class="btn" onclick="pomoToggle()">Start / Pause</button>
+    <button class="btn ghost" onclick="toggleFocus()">Exit</button>
+  </div>
+  <div id="focusQuote"></div>
+</div>
+
+<script>
+// ---------- storage helpers ----------
+const load = (k, d) => JSON.parse(localStorage.getItem(k) || JSON.stringify(d));
+const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+
+// ---------- tabs ----------
+document.querySelectorAll("nav button").forEach((b) =>
+  b.addEventListener("click", () => {
+    document.querySelectorAll("nav button").forEach((x) => x.classList.remove("active"));
+    document.querySelectorAll(".tab").forEach((x) => x.classList.remove("active"));
+    b.classList.add("active");
+    document.getElementById("tab-" + b.dataset.tab).classList.add("active");
+  })
+);
+
+// ---------- clock + exam countdown ----------
+function tickClock() {
+  const now = new Date();
+  document.getElementById("clock").textContent = now.toLocaleTimeString("en-SG", { hour12: false });
+  const exams = load("exams", []).sort((a, b) => new Date(a.date) - new Date(b.date));
+  const next = exams.find((e) => new Date(e.date) >= now);
+  document.getElementById("examCountdown").textContent = next
+    ? `${next.name}: ${Math.ceil((new Date(next.date) - now) / 864e5)} days left`
+    : "";
+}
+setInterval(tickClock, 1000); tickClock();
+
+// ---------- quotes ----------
+const quotes = [
+  "Discipline beats motivation. Show up anyway.",
+  "Every past-year paper you finish is one less surprise on exam day.",
+  "You don't need to be perfect. You need to be consistent.",
+  "Future you is watching. Make them proud.",
+  "One hour of focused work beats four hours of distracted studying.",
+  "The pain of discipline is lighter than the pain of regret.",
+  "Small steps daily. Big results at O Levels.",
+  "Rest is part of the plan — burnout isn't.",
+  "You've survived every hard day so far. Keep going.",
+  "Grades open doors. Effort builds them.",
+];
+function newQuote() {
+  const q = quotes[Math.floor(Math.random() * quotes.length)];
+  document.getElementById("quote").textContent = "“" + q + "”";
+  document.getElementById("focusQuote").textContent = "“" + q + "”";
+}
+newQuote();
+setInterval(newQuote, 3600e3); // hourly
+
+// ---------- pomodoro ----------
+let pomo = { running: false, mode: "focus", left: 25 * 60, sessions: 0, timer: null };
+function pomoRender() {
+  const m = String(Math.floor(pomo.left / 60)).padStart(2, "0");
+  const s = String(pomo.left % 60).padStart(2, "0");
+  const t = m + ":" + s;
+  document.getElementById("pomoTime").textContent = t;
+  document.getElementById("focusTime").textContent = t;
+  const mode = pomo.mode === "focus" ? "Focus" : "Break";
+  document.getElementById("pomoMode").textContent = mode;
+  document.getElementById("focusMode").textContent = mode;
+  document.getElementById("pomoCount").textContent = "Sessions: " + pomo.sessions;
+  document.getElementById("pomoStartBtn").textContent = pomo.running ? "Pause" : "Start";
+  document.title = (pomo.running ? t + " — " : "") + "Lock In";
+}
+function pomoToggle() {
+  pomo.running = !pomo.running;
+  if (pomo.running && !pomo.timer) {
+    pomo.timer = setInterval(() => {
+      if (!pomo.running) return;
+      pomo.left--;
+      if (pomo.left <= 0) pomoSkip(true);
+      pomoRender();
+    }, 1000);
+  }
+  pomoRender();
+}
+function pomoSkip(auto) {
+  if (pomo.mode === "focus") { pomo.sessions++; pomo.mode = "break"; }
+  else pomo.mode = "focus";
+  const mins = pomo.mode === "focus"
+    ? +document.getElementById("pomoFocusMin").value
+    : +document.getElementById("pomoBreakMin").value;
+  pomo.left = mins * 60;
+  if (auto) beep();
+  pomoRender();
+}
+function pomoReset() {
+  pomo.running = false; pomo.mode = "focus";
+  pomo.left = +document.getElementById("pomoFocusMin").value * 60;
+  pomoRender();
+}
+function beep() {
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const o = ctx.createOscillator(); const g = ctx.createGain();
+  o.connect(g); g.connect(ctx.destination);
+  o.frequency.value = 880; g.gain.value = 0.2;
+  o.start(); o.stop(ctx.currentTime + 0.6);
+}
+pomoRender();
+
+// ---------- focus mode ----------
+function toggleFocus() {
+  const ov = document.getElementById("focusOverlay");
+  ov.classList.toggle("on");
+  if (ov.classList.contains("on")) document.documentElement.requestFullscreen?.();
+  else document.exitFullscreen?.();
+}
+
+// ---------- tasks ----------
+function addTask() {
+  const title = document.getElementById("taskTitle").value.trim();
+  if (!title) return;
+  const tasks = load("tasks", []);
+  tasks.push({
+    id: Date.now(), title,
+    type: document.getElementById("taskType").value,
+    due: document.getElementById("taskDue").value, done: false,
+  });
+  save("tasks", tasks);
+  document.getElementById("taskTitle").value = "";
+  renderTasks();
+}
+function toggleTask(id) {
+  const tasks = load("tasks", []);
+  const t = tasks.find((x) => x.id === id);
+  t.done = !t.done; save("tasks", tasks); renderTasks();
+}
+function delTask(id) {
+  save("tasks", load("tasks", []).filter((x) => x.id !== id));
+  renderTasks();
+}
+function taskHTML(t) {
+  return `<div class="task ${t.done ? "done" : ""}">
+    <input type="checkbox" ${t.done ? "checked" : ""} onchange="toggleTask(${t.id})">
+    <span class="title">${t.title}</span>
+    <span class="badge ${t.type}">${t.type === "hw" ? "Homework" : "Revision"}</span>
+    ${t.due ? `<span class="badge">${t.due}</span>` : ""}
+    <button onclick="delTask(${t.id})">✕</button>
+  </div>`;
+}
+function renderTasks() {
+  const tasks = load("tasks", []);
+  document.getElementById("hwList").innerHTML =
+    tasks.filter((t) => t.type === "hw").map(taskHTML).join("") || "<p style='color:var(--muted)'>Nothing yet 🎉</p>";
+  document.getElementById("revList").innerHTML =
+    tasks.filter((t) => t.type === "rev").map(taskHTML).join("") || "<p style='color:var(--muted)'>Nothing yet 🎉</p>";
+  document.getElementById("dashTasks").innerHTML =
+    tasks.filter((t) => !t.done).map(taskHTML).join("") || "<p style='color:var(--muted)'>All clear!</p>";
+}
+renderTasks();
+
+// ---------- schedule ----------
+let view = "day";
+function setView(v) { view = v; renderSched(); }
+function dateKey(d) { return d.toISOString().slice(0, 10); }
+function renderSched() {
+  const dInput = document.getElementById("schedDate");
+  if (!dInput.value) dInput.value = dateKey(new Date());
+  const sched = load("sched", {});
+  const area = document.getElementById("schedArea");
+  if (view === "day") {
+    let html = '<div class="schedGrid">';
+    for (let h = 6; h <= 23; h++) {
+      const key = dInput.value + "-" + h;
+      const val = sched[key] || "";
+      html += `<div class="hourLabel">${String(h).padStart(2, "0")}:00</div>
+        <div class="slot ${val ? "filled" : ""}" onclick="editSlot('${key}')">${val}</div>`;
+    }
+    area.innerHTML = html + "</div>";
+  } else {
+    const base = new Date(dInput.value);
+    base.setDate(base.getDate() - base.getDay()); // start Sunday
+    let html = '<div class="weekGrid">';
+    for (let d = 0; d < 7; d++) {
+      const day = new Date(base); day.setDate(base.getDate() + d);
+      const dk = dateKey(day);
+      let evs = "";
+      for (let h = 6; h <= 23; h++) {
+        const v = sched[dk + "-" + h];
+        if (v) evs += `<div class="ev">${String(h).padStart(2, "0")}:00 ${v}</div>`;
+      }
+      html += `<div class="dayCol"><h4>${day.toLocaleDateString("en-SG", { weekday: "short", day: "numeric" })}</h4>${evs}</div>`;
+    }
+    area.innerHTML = html + "</div>";
+  }
+  renderGlance();
+}
+function editSlot(key) {
+  const sched = load("sched", {});
+  const v = prompt("What's planned for this slot? (empty to clear)", sched[key] || "");
+  if (v === null) return;
+  if (v.trim()) sched[key] = v.trim(); else delete sched[key];
+  save("sched", sched); renderSched();
+}
+function renderGlance() {
+  const sched = load("sched", {});
+  const today = dateKey(new Date());
+  let html = "";
+  for (let h = 6; h <= 23; h++) {
+    const v = sched[today + "-" + h];
+    if (v) html += `<div class="task"><span class="badge">${String(h).padStart(2, "0")}:00</span><span class="title">${v}</span></div>`;
+  }
+  document.getElementById("todayGlance").innerHTML =
+    html || "<p style='color:var(--muted)'>No slots planned today. Go add some in Schedule!</p>";
+}
+renderSched();
+
+// ---------- YouTube ----------
+function loadYT(preset) {
+  let input = preset || document.getElementById("ytUrl").value.trim();
+  const m = input.match(/(?:v=|youtu\.be\/|embed\/)([\w-]{11})/) || [null, input];
+  const id = m[1];
+  if (!id || id.length !== 11) return alert("Couldn't find a video ID in that.");
+  document.getElementById("ytPlayer").innerHTML =
+    `<iframe width="100%" height="360" src="https://www.youtube.com/embed/${id}?autoplay=1" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
+}
+
+// ---------- exams ----------
+function addExam() {
+  const name = document.getElementById("examName").value.trim();
+  const date = document.getElementById("examDate").value;
+  if (!name || !date) return;
+  const exams = load("exams", []);
+  exams.push({ id: Date.now(), name, date });
+  save("exams", exams);
+  document.getElementById("examName").value = "";
+  renderExams();
+}
+function delExam(id) {
+  save("exams", load("exams", []).filter((e) => e.id !== id));
+  renderExams();
+}
+function renderExams() {
+  const exams = load("exams", []).sort((a, b) => new Date(a.date) - new Date(b.date));
+  document.getElementById("examList").innerHTML = exams.map((e) => {
+    const days = Math.ceil((new Date(e.date) - new Date()) / 864e5);
+    return `<div class="examCard">
+      <div class="days">${days}</div><div>days until</div>
+      <strong>${e.name}</strong><div style="color:var(--muted)">${e.date}</div>
+      <button class="btn danger" style="margin-top:8px" onclick="delExam(${e.id})">Delete</button>
+    </div>`;
+  }).join("") || "<p style='color:var(--muted)'>Add your O Levels / Prelims dates above.</p>";
+}
+renderExams();
+</script>
+</body>
+</html>
